@@ -1,21 +1,22 @@
 {
-  "name": "beauty-cam",
-  "short_name": "beauty-cam",
-  "description": "beauty-cam",
+  "name": "美顏相機",
+  "short_name": "美顏相機",
+  "description": "即時磨皮、美白、紅潤，倒數自拍與補光",
   "start_url": "/beauty-cam/",
   "scope": "/beauty-cam/",
   "display": "standalone",
-  "orientation": "any",
-  "theme_color": "#1a73e8",
-  "background_color": "#ffffff",
+  "orientation": "portrait",
+  "theme_color": "#f8bbd0",
+  "background_color": "#fce4ec",
   "lang": "zh-TW",
   "categories": [
+    "photo",
     "utilities"
   ],
   "shortcuts": [
     {
-      "name": "開啟 beauty-cam",
-      "short_name": "beauty-cam",
+      "name": "開啟美顏相機",
+      "short_name": "美顏相機",
       "url": "/beauty-cam/",
       "icons": [
         {
