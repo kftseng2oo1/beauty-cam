@@ -2,8 +2,14 @@
 <html lang="zh-TW">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-  <link rel="manifest" href="manifest.json">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#f8bbd0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="美顏相機">
+<meta name="description" content="美顏相機：即時磨皮、美白、紅潤，倒數自拍與補光">
+<link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>✨ 美顏相機</title>
 <style>
@@ -13,370 +19,349 @@
     --rose: #f4a7b9;
     --rose-dark: #e8849e;
     --peach: #fde8ef;
-    --cream: #fff9fb;
-    --soft-gray: #b0a0a8;
+    --soft-gray: #9c8a93;
     --dark: #2a1e24;
-    --glass: rgba(255,255,255,0.18);
-    --glass-border: rgba(255,255,255,0.35);
+    --glass: rgba(255,255,255,0.38);
+    --glass-border: rgba(255,255,255,0.6);
+    --safe-t: env(safe-area-inset-top, 0px);
+    --safe-b: env(safe-area-inset-bottom, 0px);
   }
 
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
 
   body {
-    font-family: 'Noto Sans TC', sans-serif;
-    background: linear-gradient(160deg, #fce4ec 0%, #f8bbd0 40%, #e1bee7 100%);
-    min-height: 100vh;
+    font-family: 'Noto Sans TC', -apple-system, sans-serif;
+    background: linear-gradient(160deg, #fce4ec 0%, #f8bbd0 45%, #e1bee7 100%);
+    height: 100vh;
+    height: 100dvh;
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: flex-start;
-    overflow-x: hidden;
+    overflow: hidden;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    padding-top: var(--safe-t);
+    padding-bottom: var(--safe-b);
   }
+  button { font-family: inherit; }
 
   /* Header */
   .header {
     width: 100%;
-    max-width: 430px;
+    max-width: 480px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 18px 20px 8px;
-    z-index: 10;
+    padding: 10px 16px 6px;
+    flex-shrink: 0;
   }
-  .header-title {
-    font-size: 18px;
-    font-weight: 500;
-    color: var(--dark);
-    letter-spacing: 2px;
-  }
+  .header-title { font-size: 17px; font-weight: 500; color: var(--dark); letter-spacing: 2px; }
   .header-title span { color: var(--rose-dark); }
+  .header-group { display: flex; gap: 8px; }
   .icon-btn {
-    width: 38px; height: 38px;
-    border-radius: 50%;
+    min-width: 40px; height: 40px;
+    padding: 0 8px;
+    border-radius: 20px;
     background: var(--glass);
     border: 1px solid var(--glass-border);
-    display: flex; align-items: center; justify-content: center;
+    display: flex; align-items: center; justify-content: center; gap: 2px;
     cursor: pointer;
-    font-size: 16px;
+    font-size: 15px;
+    color: var(--dark);
+    -webkit-backdrop-filter: blur(8px);
     backdrop-filter: blur(8px);
-    transition: transform 0.15s, background 0.15s;
+    transition: transform 0.15s, background 0.15s, box-shadow 0.15s;
   }
-  .icon-btn:active { transform: scale(0.92); background: rgba(255,255,255,0.35); }
+  .icon-btn small { font-size: 11px; font-weight: 500; }
+  .icon-btn.on { background: var(--rose); border-color: var(--rose); color: #fff; box-shadow: 0 3px 12px rgba(232,132,158,0.45); }
+  .icon-btn:active { transform: scale(0.92); }
 
-  /* Viewfinder */
+  /* Viewfinder — 用 container query 讓 3:4 取景框塞進剩餘空間 */
   .viewfinder-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
     width: 100%;
-    max-width: 430px;
-    padding: 0 16px;
-    position: relative;
-    margin-top: 4px;
+    max-width: 480px;
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    container-type: size;
   }
   .viewfinder {
     width: 100%;
+    width: min(100cqw, 75cqh);
     aspect-ratio: 3/4;
-    border-radius: 28px;
+    border-radius: 26px;
     overflow: hidden;
     position: relative;
-    box-shadow: 0 12px 48px rgba(180,80,120,0.22), 0 2px 8px rgba(0,0,0,0.1);
+    box-shadow: 0 12px 40px rgba(180,80,120,0.22), 0 2px 8px rgba(0,0,0,0.1);
     background: #1a0f14;
   }
   #videoEl {
     position: absolute; inset: 0;
     width: 100%; height: 100%;
     object-fit: cover;
-    display: block;
-    transform: scaleX(-1); /* mirror */
+    opacity: 0.01; /* iOS：video 必須在畫面上才會持續解碼 */
+    pointer-events: none;
   }
   #beautyCanvas {
     position: absolute; inset: 0;
     width: 100%; height: 100%;
-    object-fit: cover;
     display: block;
-    transform: scaleX(-1);
   }
-  .viewfinder-overlay {
-    position: absolute; inset: 0;
-    pointer-events: none;
-    border-radius: 28px;
-    box-shadow: inset 0 0 40px rgba(244,167,185,0.12);
+  .grid {
+    position: absolute; inset: 0; pointer-events: none; display: none;
+    background-image:
+      linear-gradient(to right, transparent calc(33.33% - 0.5px), rgba(255,255,255,0.45) calc(33.33% - 0.5px), rgba(255,255,255,0.45) calc(33.33% + 0.5px), transparent calc(33.33% + 0.5px), transparent calc(66.66% - 0.5px), rgba(255,255,255,0.45) calc(66.66% - 0.5px), rgba(255,255,255,0.45) calc(66.66% + 0.5px), transparent calc(66.66% + 0.5px)),
+      linear-gradient(to bottom, transparent calc(33.33% - 0.5px), rgba(255,255,255,0.45) calc(33.33% - 0.5px), rgba(255,255,255,0.45) calc(33.33% + 0.5px), transparent calc(33.33% + 0.5px), transparent calc(66.66% - 0.5px), rgba(255,255,255,0.45) calc(66.66% - 0.5px), rgba(255,255,255,0.45) calc(66.66% + 0.5px), transparent calc(66.66% + 0.5px));
   }
-  /* Corner guides */
-  .corner { position: absolute; width: 22px; height: 22px; }
-  .corner-tl { top: 14px; left: 14px; border-top: 2px solid rgba(255,255,255,0.6); border-left: 2px solid rgba(255,255,255,0.6); border-radius: 4px 0 0 0; }
-  .corner-tr { top: 14px; right: 14px; border-top: 2px solid rgba(255,255,255,0.6); border-right: 2px solid rgba(255,255,255,0.6); border-radius: 0 4px 0 0; }
-  .corner-bl { bottom: 14px; left: 14px; border-bottom: 2px solid rgba(255,255,255,0.6); border-left: 2px solid rgba(255,255,255,0.6); border-radius: 0 0 0 4px; }
-  .corner-br { bottom: 14px; right: 14px; border-bottom: 2px solid rgba(255,255,255,0.6); border-right: 2px solid rgba(255,255,255,0.6); border-radius: 0 0 4px 0; }
+  .grid.show { display: block; }
 
-  /* Beauty badge */
-  .beauty-badge {
-    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
-    background: rgba(244,167,185,0.28);
+  .compare-btn {
+    position: absolute; bottom: 12px; right: 12px;
+    background: rgba(0,0,0,0.32);
+    -webkit-backdrop-filter: blur(10px);
     backdrop-filter: blur(10px);
     border: 1px solid rgba(255,255,255,0.4);
-    border-radius: 20px;
-    padding: 4px 14px;
-    font-size: 11px;
+    border-radius: 18px;
+    padding: 6px 12px;
+    font-size: 12px;
     color: #fff;
-    letter-spacing: 1px;
-    font-weight: 500;
+    cursor: pointer;
+    touch-action: none;
   }
+  .compare-btn.holding { background: var(--rose-dark); }
+  .status-tag {
+    position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+    background: rgba(0,0,0,0.32);
+    border-radius: 14px; padding: 3px 12px;
+    font-size: 11px; color: #fff; letter-spacing: 1px;
+    opacity: 0; transition: opacity 0.25s; pointer-events: none;
+    white-space: nowrap;
+  }
+  .status-tag.show { opacity: 1; }
 
-  /* Flash animation */
+  .countdown {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 110px; font-weight: 300; color: #fff;
+    text-shadow: 0 4px 24px rgba(0,0,0,0.45);
+    pointer-events: none;
+  }
+  .countdown span { animation: pop 1s ease-out; }
+  @keyframes pop { from { transform: scale(1.6); opacity: 0; } 30% { opacity: 1; } to { transform: scale(0.9); opacity: 0.85; } }
+
   .flash-overlay {
     position: absolute; inset: 0;
-    background: white;
-    border-radius: 28px;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.05s;
+    background: white; opacity: 0; pointer-events: none;
+    transition: opacity 0.08s;
   }
   .flash-overlay.flash-active { opacity: 1; }
 
-  /* Beauty controls */
+  /* 補光：整個螢幕變亮白當環形燈 */
+  .fill-light {
+    position: fixed; inset: 0; z-index: 150;
+    background: #fff8f4;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.12s;
+  }
+  .fill-light.on { opacity: 1; }
+
+  /* Controls */
   .beauty-controls {
     width: 100%;
-    max-width: 430px;
-    padding: 14px 20px 0;
+    max-width: 480px;
+    padding: 10px 18px 0;
+    flex-shrink: 0;
   }
-  .beauty-label {
-    font-size: 11px;
-    color: var(--soft-gray);
-    letter-spacing: 1.5px;
-    text-transform: uppercase;
-    margin-bottom: 8px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-  .beauty-label strong { color: var(--rose-dark); font-size: 13px; }
-
-  /* Filter strip */
   .filter-strip {
-    display: flex;
-    gap: 10px;
+    display: flex; gap: 8px;
     overflow-x: auto;
-    padding-bottom: 4px;
+    padding: 2px 0 4px;
     scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
   }
   .filter-strip::-webkit-scrollbar { display: none; }
   .filter-chip {
     flex-shrink: 0;
-    padding: 6px 16px;
-    border-radius: 20px;
+    padding: 6px 15px;
+    border-radius: 18px;
     background: var(--glass);
     border: 1.5px solid var(--glass-border);
-    backdrop-filter: blur(8px);
-    font-size: 12px;
+    font-size: 13px;
     color: var(--dark);
     cursor: pointer;
     transition: all 0.18s;
     white-space: nowrap;
   }
   .filter-chip.active {
-    background: var(--rose);
-    border-color: var(--rose);
-    color: #fff;
-    box-shadow: 0 4px 14px rgba(244,167,185,0.5);
+    background: var(--rose-dark); border-color: var(--rose-dark); color: #fff;
+    box-shadow: 0 4px 14px rgba(232,132,158,0.45);
   }
-
-  /* Sliders */
   .sliders {
-    margin-top: 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
+    margin-top: 8px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px 18px;
   }
-  .slider-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-  .slider-name {
-    font-size: 12px;
-    color: var(--dark);
-    width: 40px;
-    flex-shrink: 0;
-  }
+  .slider-row { display: flex; align-items: center; gap: 8px; }
+  .slider-name { font-size: 12px; color: var(--dark); width: 26px; flex-shrink: 0; }
   input[type=range] {
-    -webkit-appearance: none;
-    flex: 1;
-    height: 4px;
-    border-radius: 4px;
-    background: linear-gradient(to right, var(--rose) 0%, var(--rose) var(--val, 50%), rgba(180,140,160,0.25) var(--val, 50%));
-    outline: none;
-    cursor: pointer;
+    -webkit-appearance: none; appearance: none;
+    flex: 1; min-width: 0;
+    height: 4px; border-radius: 4px;
+    background: linear-gradient(to right, var(--rose-dark) 0%, var(--rose-dark) var(--val, 50%), rgba(180,140,160,0.28) var(--val, 50%));
+    outline: none; cursor: pointer;
+    margin: 10px 0; /* 加大觸控範圍 */
   }
   input[type=range]::-webkit-slider-thumb {
     -webkit-appearance: none;
-    width: 18px; height: 18px;
-    border-radius: 50%;
-    background: white;
-    border: 2.5px solid var(--rose-dark);
-    box-shadow: 0 2px 8px rgba(244,167,185,0.5);
-    cursor: pointer;
+    width: 20px; height: 20px; border-radius: 50%;
+    background: white; border: 2.5px solid var(--rose-dark);
+    box-shadow: 0 2px 8px rgba(232,132,158,0.5);
   }
-  .slider-val {
-    font-size: 11px;
-    color: var(--soft-gray);
-    width: 28px;
-    text-align: right;
-    flex-shrink: 0;
+  input[type=range]::-moz-range-thumb {
+    width: 18px; height: 18px; border-radius: 50%;
+    background: white; border: 2.5px solid var(--rose-dark);
   }
+  .slider-val { font-size: 11px; color: var(--soft-gray); width: 22px; text-align: right; flex-shrink: 0; }
 
   /* Bottom bar */
   .bottom-bar {
-    width: 100%;
-    max-width: 430px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 18px 32px 24px;
-    margin-top: 4px;
+    width: 100%; max-width: 480px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 34px 14px;
+    flex-shrink: 0;
   }
   .thumb-preview {
-    width: 48px; height: 48px;
+    width: 50px; height: 50px;
     border-radius: 12px;
     background: var(--glass);
     border: 2px solid var(--glass-border);
-    overflow: hidden;
-    cursor: pointer;
-    transition: transform 0.15s;
+    overflow: hidden; cursor: pointer;
     display: flex; align-items: center; justify-content: center;
-    color: var(--soft-gray);
-    font-size: 20px;
+    color: var(--soft-gray); font-size: 20px;
+    position: relative;
+    transition: transform 0.15s;
   }
-  .thumb-preview img {
-    width: 100%; height: 100%;
-    object-fit: cover;
-    border-radius: 10px;
+  .thumb-preview img { width: 100%; height: 100%; object-fit: cover; }
+  .thumb-preview .count {
+    position: absolute; top: 2px; right: 2px;
+    background: var(--rose-dark); color: #fff;
+    font-size: 10px; border-radius: 8px; padding: 0 5px; line-height: 15px;
   }
   .thumb-preview:active { transform: scale(0.92); }
 
-  /* Shutter */
   .shutter-btn {
-    width: 76px; height: 76px;
-    border-radius: 50%;
-    background: white;
-    border: none;
-    cursor: pointer;
+    width: 76px; height: 76px; border-radius: 50%;
+    background: white; border: none; cursor: pointer;
     display: flex; align-items: center; justify-content: center;
-    box-shadow: 0 4px 24px rgba(244,167,185,0.45), 0 0 0 5px rgba(244,167,185,0.25);
-    transition: transform 0.12s, box-shadow 0.12s;
+    box-shadow: 0 4px 24px rgba(232,132,158,0.45), 0 0 0 5px rgba(244,167,185,0.3);
+    transition: transform 0.12s;
     position: relative;
   }
   .shutter-btn::after {
-    content: '';
-    width: 60px; height: 60px;
-    border-radius: 50%;
+    content: ''; width: 60px; height: 60px; border-radius: 50%;
     background: linear-gradient(135deg, var(--rose) 0%, var(--rose-dark) 100%);
-    position: absolute;
-    transition: transform 0.12s;
+    position: absolute; transition: transform 0.12s;
   }
-  .shutter-btn:active { transform: scale(0.93); box-shadow: 0 2px 12px rgba(244,167,185,0.3); }
-  .shutter-btn:active::after { transform: scale(0.92); }
+  .shutter-btn:active { transform: scale(0.93); }
+  .shutter-btn.busy::after { transform: scale(0.55); border-radius: 12px; }
 
-  /* Flip camera */
   .flip-btn {
-    width: 48px; height: 48px;
-    border-radius: 50%;
-    background: var(--glass);
-    border: 1.5px solid var(--glass-border);
-    backdrop-filter: blur(8px);
+    width: 50px; height: 50px; border-radius: 50%;
+    background: var(--glass); border: 1.5px solid var(--glass-border);
     display: flex; align-items: center; justify-content: center;
-    cursor: pointer;
-    font-size: 22px;
-    transition: transform 0.3s;
+    cursor: pointer; font-size: 22px;
+    transition: transform 0.35s;
   }
-  .flip-btn:active { transform: rotate(180deg) scale(0.9); }
+  .flip-btn.spin { transform: rotate(180deg); }
 
   /* Permission screen */
   .permission-screen {
     position: fixed; inset: 0;
     background: linear-gradient(160deg, #fce4ec 0%, #f8bbd0 50%, #e1bee7 100%);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 18px;
-    z-index: 100;
-    padding: 32px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 18px; z-index: 100; padding: 32px;
   }
   .permission-screen.hidden { display: none; }
   .perm-icon { font-size: 64px; }
-  .perm-title { font-size: 22px; font-weight: 500; color: var(--dark); text-align: center; }
+  .perm-title { font-size: 22px; font-weight: 500; color: var(--dark); }
   .perm-desc { font-size: 14px; color: var(--soft-gray); text-align: center; line-height: 1.8; }
+  .perm-err { font-size: 13px; color: #c0392b; text-align: center; line-height: 1.7; max-width: 300px; display: none; }
   .perm-btn {
     background: linear-gradient(135deg, var(--rose) 0%, var(--rose-dark) 100%);
-    color: white;
-    border: none;
-    border-radius: 28px;
-    padding: 14px 40px;
-    font-size: 15px;
-    font-family: inherit;
-    cursor: pointer;
-    box-shadow: 0 6px 20px rgba(244,167,185,0.5);
-    letter-spacing: 1px;
+    color: white; border: none; border-radius: 28px;
+    padding: 14px 40px; font-size: 15px; cursor: pointer;
+    box-shadow: 0 6px 20px rgba(232,132,158,0.5); letter-spacing: 1px;
   }
 
-  /* Captured modal */
+  /* Capture modal / 相簿 */
   .capture-modal {
     position: fixed; inset: 0;
-    background: rgba(30,10,20,0.75);
+    background: rgba(30,10,20,0.85);
+    -webkit-backdrop-filter: blur(8px);
     backdrop-filter: blur(8px);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
     z-index: 200;
-    opacity: 0;
-    pointer-events: none;
+    opacity: 0; pointer-events: none;
     transition: opacity 0.25s;
-    padding: 32px;
+    padding: calc(20px + var(--safe-t)) 20px calc(20px + var(--safe-b));
   }
-  .capture-modal.visible { opacity: 1; pointer-events: all; }
-  .capture-modal img {
-    max-width: min(90vw, 380px);
-    border-radius: 20px;
+  .capture-modal.visible { opacity: 1; pointer-events: auto; }
+  .modal-photo { position: relative; display: flex; align-items: center; }
+  .capture-modal img#capturedImg {
+    max-width: min(86vw, 400px);
+    max-height: 62vh;
+    border-radius: 18px;
     box-shadow: 0 20px 60px rgba(0,0,0,0.5);
-    transform: scaleX(-1);
+    -webkit-touch-callout: default; /* iOS 長按可存圖 */
+    -webkit-user-select: auto;
   }
-  .modal-actions {
-    display: flex; gap: 14px; margin-top: 22px;
+  .nav-btn {
+    position: absolute; top: 50%; transform: translateY(-50%);
+    width: 38px; height: 38px; border-radius: 50%;
+    background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.35);
+    color: #fff; font-size: 20px; cursor: pointer;
   }
+  .nav-btn.prev { left: -12px; }
+  .nav-btn.next { right: -12px; }
+  .nav-btn[disabled] { opacity: 0.2; }
+  .modal-info { color: rgba(255,255,255,0.7); font-size: 12px; margin-top: 12px; text-align: center; line-height: 1.6; }
+  .modal-actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; justify-content: center; }
   .modal-btn {
-    padding: 12px 28px;
-    border-radius: 24px;
-    border: none;
-    font-size: 14px;
-    font-family: inherit;
-    cursor: pointer;
+    padding: 11px 22px; border-radius: 24px; border: none;
+    font-size: 14px; cursor: pointer; letter-spacing: 0.5px;
     transition: transform 0.12s;
-    letter-spacing: 0.5px;
   }
   .modal-btn:active { transform: scale(0.94); }
   .modal-btn.save {
     background: linear-gradient(135deg, var(--rose) 0%, var(--rose-dark) 100%);
-    color: white;
-    box-shadow: 0 6px 20px rgba(244,167,185,0.4);
+    color: white; box-shadow: 0 6px 20px rgba(232,132,158,0.4);
   }
-  .modal-btn.close-btn {
-    background: rgba(255,255,255,0.15);
-    color: white;
-    border: 1px solid rgba(255,255,255,0.3);
+  .modal-btn.ghost { background: rgba(255,255,255,0.15); color: white; border: 1px solid rgba(255,255,255,0.3); }
+
+  .toast {
+    position: fixed; left: 50%; bottom: calc(120px + var(--safe-b)); transform: translateX(-50%);
+    background: rgba(42,30,36,0.88); color: #fff;
+    padding: 9px 18px; border-radius: 20px; font-size: 13px;
+    opacity: 0; transition: opacity 0.25s; pointer-events: none; z-index: 300;
+    white-space: nowrap;
+  }
+  .toast.show { opacity: 1; }
+
+  @media (max-height: 640px) {
+    .shutter-btn { width: 64px; height: 64px; }
+    .shutter-btn::after { width: 50px; height: 50px; }
+    .bottom-bar { padding: 6px 34px 8px; }
+    .sliders { gap: 2px 18px; }
+    input[type=range] { margin: 7px 0; }
   }
 </style>
-
-<!-- PWA Meta — auto-injected by PWA 打包神器 -->
-
-<meta name="description" content="beauty-cam">
-
-
-
-
-
-
-
-<script>if('serviceWorker'in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').then(function(r){console.log('[SW] registered:',r.scope)}).catch(function(e){console.warn('[SW] failed:',e)});});}</script>
+<script>if('serviceWorker'in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(e){console.warn('[SW] failed:',e)});});}</script>
 </head>
 <body>
 
@@ -385,54 +370,58 @@
   <div class="perm-icon">📷</div>
   <div class="perm-title">美顏相機</div>
   <div class="perm-desc">需要使用您的相機<br>才能開始拍照</div>
+  <div class="perm-err" id="permErr"></div>
   <button class="perm-btn" id="startBtn">啟動相機</button>
 </div>
 
 <!-- Header -->
 <div class="header">
-  <div class="icon-btn">⚡</div>
+  <div class="header-group">
+    <button class="icon-btn" id="lightBtn" aria-label="補光">⚡</button>
+    <button class="icon-btn" id="gridBtn" aria-label="格線">▦</button>
+  </div>
   <div class="header-title">✨ <span>美顏</span>相機</div>
-  <div class="icon-btn">⚙️</div>
+  <div class="header-group">
+    <button class="icon-btn" id="timerBtn" aria-label="倒數計時">⏱<small id="timerLabel"></small></button>
+  </div>
 </div>
 
 <!-- Viewfinder -->
 <div class="viewfinder-wrap">
-  <div class="viewfinder">
-    <video id="videoEl" autoplay playsinline muted></video>
+  <div class="viewfinder" id="viewfinder">
+    <video id="videoEl" autoplay playsinline muted webkit-playsinline></video>
     <canvas id="beautyCanvas"></canvas>
-    <div class="viewfinder-overlay"></div>
-    <div class="corner corner-tl"></div>
-    <div class="corner corner-tr"></div>
-    <div class="corner corner-bl"></div>
-    <div class="corner corner-br"></div>
-    <div class="beauty-badge" id="beautyBadge">✨ 美顏 ON</div>
+    <div class="grid" id="grid"></div>
+    <div class="status-tag" id="statusTag"></div>
+    <div class="countdown" id="countdown"></div>
+    <button class="compare-btn" id="compareBtn">按住看原圖</button>
     <div class="flash-overlay" id="flashOverlay"></div>
   </div>
 </div>
 
 <!-- Beauty controls -->
 <div class="beauty-controls">
-  <div class="beauty-label">
-    濾鏡模式
-    <strong id="activeFilterName">自然</strong>
-  </div>
   <div class="filter-strip" id="filterStrip"></div>
-
   <div class="sliders">
     <div class="slider-row">
       <span class="slider-name">磨皮</span>
-      <input type="range" id="sliderSkin" min="0" max="100" value="40">
-      <span class="slider-val" id="valSkin">40</span>
+      <input type="range" id="sliderSkin" min="0" max="100" value="45">
+      <span class="slider-val" id="valSkin">45</span>
     </div>
     <div class="slider-row">
       <span class="slider-name">美白</span>
-      <input type="range" id="sliderBright" min="0" max="100" value="30">
-      <span class="slider-val" id="valBright">30</span>
+      <input type="range" id="sliderWhite" min="0" max="100" value="30">
+      <span class="slider-val" id="valWhite">30</span>
+    </div>
+    <div class="slider-row">
+      <span class="slider-name">紅潤</span>
+      <input type="range" id="sliderRosy" min="0" max="100" value="25">
+      <span class="slider-val" id="valRosy">25</span>
     </div>
     <div class="slider-row">
       <span class="slider-name">對比</span>
-      <input type="range" id="sliderContrast" min="0" max="100" value="20">
-      <span class="slider-val" id="valContrast">20</span>
+      <input type="range" id="sliderContrast" min="0" max="100" value="15">
+      <span class="slider-val" id="valContrast">15</span>
     </div>
   </div>
 </div>
@@ -441,17 +430,27 @@
 <div class="bottom-bar">
   <div class="thumb-preview" id="thumbPreview">🖼</div>
   <button class="shutter-btn" id="shutterBtn" aria-label="拍照"></button>
-  <div class="flip-btn" id="flipBtn">🔄</div>
+  <div class="flip-btn" id="flipBtn" role="button" aria-label="切換鏡頭">🔄</div>
 </div>
 
-<!-- Capture modal -->
+<div class="fill-light" id="fillLight"></div>
+
+<!-- Capture modal / 相簿 -->
 <div class="capture-modal" id="captureModal">
-  <img id="capturedImg" src="" alt="拍攝照片">
+  <div class="modal-photo">
+    <button class="nav-btn prev" id="prevBtn">‹</button>
+    <img id="capturedImg" src="" alt="拍攝照片">
+    <button class="nav-btn next" id="nextBtn">›</button>
+  </div>
+  <div class="modal-info" id="modalInfo"></div>
   <div class="modal-actions">
-    <button class="modal-btn save" id="saveBtn">💾 儲存</button>
-    <button class="modal-btn close-btn" id="closeModalBtn">✕ 關閉</button>
+    <button class="modal-btn save" id="saveBtn">💾 儲存／分享</button>
+    <button class="modal-btn ghost" id="deleteBtn">🗑 刪除</button>
+    <button class="modal-btn ghost" id="closeModalBtn">✕ 繼續拍</button>
   </div>
 </div>
+
+<div class="toast" id="toast"></div>
 
 <script>
 (function() {
@@ -461,265 +460,653 @@
   var state = {
     stream: null,
     facingMode: 'user',
-    beautyOn: true,
-    skin: 40,
-    bright: 30,
-    contrast: 20,
+    started: false,
+    skin: 45, white: 30, rosy: 25, contrast: 15,
     activeFilter: 0,
     rafId: null,
-    lastCapture: null
+    comparing: false,
+    timer: 0,          // 0 / 3 / 10 秒
+    light: false,      // 補光
+    busy: false,       // 倒數或拍照中
+    photos: [],        // { blob, url, time }
+    viewIdx: -1
   };
 
+  // warm：正 = 暖、負 = 冷；sat：飽和度
   var filters = [
-    { name: '自然', skin: 40, bright: 30, contrast: 20, hue: 0, sat: 1.0 },
-    { name: '粉嫩', skin: 60, bright: 50, contrast: 10, hue: 5,  sat: 1.1 },
-    { name: '清透', skin: 70, bright: 60, contrast: 15, hue: 0,  sat: 0.9 },
-    { name: '暖調', skin: 50, bright: 40, contrast: 25, hue: 15, sat: 1.15 },
-    { name: '冷白', skin: 55, bright: 55, contrast: 20, hue: -8, sat: 0.85 },
-    { name: '原圖', skin: 0,  bright: 0,  contrast: 0,  hue: 0,  sat: 1.0 }
+    { name: '自然', skin: 45, white: 30, rosy: 25, contrast: 15, warm: 0,    sat: 1.0 },
+    { name: '粉嫩', skin: 60, white: 45, rosy: 60, contrast: 8,  warm: 0.2,  sat: 1.08 },
+    { name: '清透', skin: 70, white: 60, rosy: 20, contrast: 12, warm: -0.2, sat: 0.92 },
+    { name: '暖陽', skin: 50, white: 35, rosy: 35, contrast: 20, warm: 0.8,  sat: 1.12 },
+    { name: '冷白', skin: 55, white: 55, rosy: 10, contrast: 18, warm: -0.7, sat: 0.85 },
+    { name: '復古', skin: 35, white: 15, rosy: 15, contrast: 30, warm: 0.6,  sat: 0.7 },
+    { name: '黑白', skin: 40, white: 20, rosy: 0,  contrast: 35, warm: 0,    sat: 0 },
+    { name: '原圖', skin: 0,  white: 0,  rosy: 0,  contrast: 0,  warm: 0,    sat: 1.0 }
   ];
+  var ORIGINAL = filters.length - 1;
 
   // ── DOM refs ────────────────────────────────────────────
-  var video       = document.getElementById('videoEl');
-  var canvas      = document.getElementById('beautyCanvas');
-  var ctx         = canvas.getContext('2d');
-  var permScreen  = document.getElementById('permScreen');
-  var startBtn    = document.getElementById('startBtn');
-  var shutterBtn  = document.getElementById('shutterBtn');
-  var flipBtn     = document.getElementById('flipBtn');
-  var flashEl     = document.getElementById('flashOverlay');
-  var thumbEl     = document.getElementById('thumbPreview');
-  var modal       = document.getElementById('captureModal');
-  var capturedImg = document.getElementById('capturedImg');
-  var saveBtn     = document.getElementById('saveBtn');
-  var closeModal  = document.getElementById('closeModalBtn');
-  var beautyBadge = document.getElementById('beautyBadge');
-  var filterStrip = document.getElementById('filterStrip');
-  var activeFilterName = document.getElementById('activeFilterName');
-  var sliders = {
-    skin:     { el: document.getElementById('sliderSkin'),     val: document.getElementById('valSkin') },
-    bright:   { el: document.getElementById('sliderBright'),   val: document.getElementById('valBright') },
-    contrast: { el: document.getElementById('sliderContrast'), val: document.getElementById('valContrast') }
-  };
+  function $(id) { return document.getElementById(id); }
+  var video = $('videoEl'), canvas = $('beautyCanvas');
+  var permScreen = $('permScreen'), permErr = $('permErr'), startBtn = $('startBtn');
+  var shutterBtn = $('shutterBtn'), flipBtn = $('flipBtn');
+  var flashEl = $('flashOverlay'), fillLight = $('fillLight');
+  var thumbEl = $('thumbPreview'), modal = $('captureModal'), capturedImg = $('capturedImg');
+  var modalInfo = $('modalInfo'), prevBtn = $('prevBtn'), nextBtn = $('nextBtn');
+  var filterStrip = $('filterStrip'), compareBtn = $('compareBtn');
+  var countdownEl = $('countdown'), statusTag = $('statusTag'), toastEl = $('toast');
+  var lightBtn = $('lightBtn'), gridBtn = $('gridBtn'), timerBtn = $('timerBtn'), timerLabel = $('timerLabel');
 
-  // ── Build filter chips ──────────────────────────────────
+  var SLIDER_KEYS = ['skin', 'white', 'rosy', 'contrast'];
+  var sliders = {};
+  SLIDER_KEYS.forEach(function(k) {
+    var cap = k.charAt(0).toUpperCase() + k.slice(1);
+    sliders[k] = { el: $('slider' + cap), val: $('val' + cap) };
+  });
+
+  // ── 偏好設定（localStorage，失敗就略過）─────────────────
+  function loadPrefs() {
+    try {
+      var p = JSON.parse(localStorage.getItem('beautyCamPrefs') || '{}');
+      SLIDER_KEYS.forEach(function(k) { if (typeof p[k] === 'number') state[k] = p[k]; });
+      if (typeof p.activeFilter === 'number' && filters[p.activeFilter]) state.activeFilter = p.activeFilter;
+      if (typeof p.timer === 'number') state.timer = p.timer;
+      if (typeof p.grid === 'boolean') setGrid(p.grid);
+      if (typeof p.light === 'boolean') state.light = p.light;
+    } catch (e) {}
+  }
+  var gridOn = false;
+  function savePrefs() {
+    try {
+      localStorage.setItem('beautyCamPrefs', JSON.stringify({
+        skin: state.skin, white: state.white, rosy: state.rosy, contrast: state.contrast,
+        activeFilter: state.activeFilter, timer: state.timer, grid: gridOn, light: state.light
+      }));
+    } catch (e) {}
+  }
+
+  // ── Toast / 狀態提示 ───────────────────────────────────
+  var toastT;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastT);
+    toastT = setTimeout(function() { toastEl.classList.remove('show'); }, 1800);
+  }
+  var tagT;
+  function showTag(msg) {
+    statusTag.textContent = msg;
+    statusTag.classList.add('show');
+    clearTimeout(tagT);
+    tagT = setTimeout(function() { statusTag.classList.remove('show'); }, 1200);
+  }
+
+  // ── Filter chips ───────────────────────────────────────
   filters.forEach(function(f, i) {
     var chip = document.createElement('div');
-    chip.className = 'filter-chip' + (i === 0 ? ' active' : '');
+    chip.className = 'filter-chip';
     chip.textContent = f.name;
-    chip.addEventListener('click', function() { applyFilterPreset(i); });
+    chip.addEventListener('click', function() { applyFilterPreset(i); showTag(f.name); savePrefs(); });
     filterStrip.appendChild(chip);
   });
 
+  function syncSliders() {
+    SLIDER_KEYS.forEach(function(k) {
+      var s = sliders[k];
+      s.el.value = state[k];
+      s.val.textContent = state[k];
+      s.el.style.setProperty('--val', state[k] + '%');
+    });
+  }
+  function markChip(idx) {
+    var chips = filterStrip.children;
+    for (var i = 0; i < chips.length; i++) chips[i].classList.toggle('active', i === idx);
+  }
   function applyFilterPreset(idx) {
     var f = filters[idx];
     state.activeFilter = idx;
-    state.skin     = f.skin;
-    state.bright   = f.bright;
-    state.contrast = f.contrast;
-    sliders.skin.el.value     = f.skin;
-    sliders.bright.el.value   = f.bright;
-    sliders.contrast.el.value = f.contrast;
-    sliders.skin.val.textContent     = f.skin;
-    sliders.bright.val.textContent   = f.bright;
-    sliders.contrast.val.textContent = f.contrast;
-    updateSliderBgs();
-    activeFilterName.textContent = f.name;
-    document.querySelectorAll('.filter-chip').forEach(function(c, i) {
-      c.classList.toggle('active', i === idx);
-    });
+    SLIDER_KEYS.forEach(function(k) { state[k] = f[k]; });
+    syncSliders();
+    markChip(idx);
   }
 
-  // ── Sliders ─────────────────────────────────────────────
-  function updateSliderBgs() {
-    ['skin','bright','contrast'].forEach(function(k) {
-      var el = sliders[k].el;
-      var pct = ((el.value - el.min) / (el.max - el.min) * 100).toFixed(1) + '%';
-      el.style.setProperty('--val', pct);
+  SLIDER_KEYS.forEach(function(k) {
+    sliders[k].el.addEventListener('input', function() {
+      state[k] = parseInt(this.value, 10) || 0;
+      sliders[k].val.textContent = this.value;
+      this.style.setProperty('--val', this.value + '%');
     });
-  }
-  updateSliderBgs();
+    sliders[k].el.addEventListener('change', savePrefs);
+  });
 
-  sliders.skin.el.addEventListener('input', function() {
-    state.skin = parseInt(this.value);
-    sliders.skin.val.textContent = this.value;
-    updateSliderBgs();
+  // ── 按住看原圖 ─────────────────────────────────────────
+  function compareOn(e) { if (e) e.preventDefault(); state.comparing = true; compareBtn.classList.add('holding'); compareBtn.textContent = '原圖'; }
+  function compareOff() { state.comparing = false; compareBtn.classList.remove('holding'); compareBtn.textContent = '按住看原圖'; }
+  compareBtn.addEventListener('pointerdown', compareOn);
+  compareBtn.addEventListener('pointerup', compareOff);
+  compareBtn.addEventListener('pointercancel', compareOff);
+  compareBtn.addEventListener('pointerleave', compareOff);
+  compareBtn.addEventListener('contextmenu', function(e) { e.preventDefault(); });
+
+  // ── 工具列：補光 / 格線 / 倒數 ─────────────────────────
+  function renderToolbar() {
+    lightBtn.classList.toggle('on', state.light);
+    gridBtn.classList.toggle('on', gridOn);
+    timerBtn.classList.toggle('on', state.timer > 0);
+    timerLabel.textContent = state.timer ? state.timer + 's' : '';
+  }
+  function setGrid(on) { gridOn = on; $('grid').classList.toggle('show', on); }
+  lightBtn.addEventListener('click', function() {
+    state.light = !state.light;
+    renderToolbar(); savePrefs();
+    toast(state.light ? '補光開啟：拍照時螢幕會亮白補光' : '補光關閉');
   });
-  sliders.bright.el.addEventListener('input', function() {
-    state.bright = parseInt(this.value);
-    sliders.bright.val.textContent = this.value;
-    updateSliderBgs();
+  gridBtn.addEventListener('click', function() { setGrid(!gridOn); renderToolbar(); savePrefs(); });
+  timerBtn.addEventListener('click', function() {
+    state.timer = state.timer === 0 ? 3 : state.timer === 3 ? 10 : 0;
+    renderToolbar(); savePrefs();
+    toast(state.timer ? '倒數 ' + state.timer + ' 秒自拍' : '倒數關閉');
   });
-  sliders.contrast.el.addEventListener('input', function() {
-    state.contrast = parseInt(this.value);
-    sliders.contrast.val.textContent = this.value;
-    updateSliderBgs();
-  });
+
+  // ════════════════════════════════════════════════════════
+  //  美顏引擎：WebGL（邊緣保留磨皮 + 膚色遮罩），不支援時退回 Canvas 2D
+  // ════════════════════════════════════════════════════════
+  var VS = [
+    'attribute vec2 a_pos;',
+    'uniform vec4 u_crop;',   // x, y, w, h（貼圖座標）
+    'uniform float u_mirror;',
+    'varying vec2 v_tex;',
+    'void main(){',
+    '  vec2 uv = a_pos * 0.5 + 0.5;',
+    '  if (u_mirror > 0.5) uv.x = 1.0 - uv.x;',
+    '  v_tex = u_crop.xy + uv * u_crop.zw;',
+    '  gl_Position = vec4(a_pos, 0.0, 1.0);',
+    '}'
+  ].join('\n');
+
+  var FS = [
+    '#ifdef GL_FRAGMENT_PRECISION_HIGH',
+    'precision highp float;',
+    '#else',
+    'precision mediump float;',
+    '#endif',
+    'uniform sampler2D u_tex;',
+    'uniform vec2 u_texel;',
+    'uniform float u_smooth;',   // 0..1
+    'uniform float u_white;',    // 0..1
+    'uniform float u_rosy;',     // 0..1
+    'uniform float u_contrast;', // 0..1
+    'uniform float u_warm;',     // -1..1
+    'uniform float u_sat;',      // 0..1.2
+    'varying vec2 v_tex;',
+    'const vec3 LUM = vec3(0.299, 0.587, 0.114);',
+    // YCbCr 膚色偵測：只對皮膚做重度磨皮，眼睛、頭髮、背景保持清楚
+    'float skinMask(vec3 c){',
+    '  float y = dot(c, LUM);',
+    '  float cb = (c.b - y) * 0.564 + 0.5;',
+    '  float cr = (c.r - y) * 0.713 + 0.5;',
+    '  float m = smoothstep(0.26, 0.31, cb) * (1.0 - smoothstep(0.49, 0.54, cb))',
+    '          * smoothstep(0.50, 0.54, cr) * (1.0 - smoothstep(0.68, 0.73, cr));',
+    '  return m * smoothstep(0.10, 0.25, y);',
+    '}',
+    'void main(){',
+    '  vec3 c = texture2D(u_tex, v_tex).rgb;',
+    '  vec3 res = c;',
+    '  float mask = skinMask(c);',
+    '  if (u_smooth > 0.001) {',
+    // 雙邊濾波（bilateral）：顏色差太多的鄰點權重低 → 保留五官邊緣
+    '    float radius = 1.5 + u_smooth * 6.0;',
+    '    float sig = 0.05 + u_smooth * 0.10;',
+    '    float inv = 1.0 / (2.0 * sig * sig);',
+    '    vec3 sum = c; float wsum = 1.0;',
+    '    for (int ring = 1; ring <= 3; ring++) {',
+    '      float r = radius * float(ring) / 3.0;',
+    '      for (int k = 0; k < 8; k++) {',
+    '        float a = float(k) * 0.785398 + float(ring) * 0.3927;',
+    '        vec2 off = vec2(cos(a), sin(a)) * r * u_texel;',
+    '        vec3 s = texture2D(u_tex, v_tex + off).rgb;',
+    '        vec3 d = s - c;',
+    '        float w = exp(-dot(d, d) * inv);',
+    '        sum += s * w; wsum += w;',
+    '      }',
+    '    }',
+    '    vec3 smoothed = sum / wsum;',
+    '    float amt = u_smooth * mix(0.25, 1.0, mask);',
+    '    res = mix(c, smoothed, amt);',
+    // 加回一點高頻細節，避免塑膠臉
+    '    res += (c - smoothed) * 0.18 * amt;',
+    '  }',
+    // 美白：log 曲線提亮，暗部提升較多、亮部不爆
+    '  if (u_white > 0.001) {',
+    '    float b = 1.0 + u_white * 5.0;',
+    '    vec3 lifted = log(res * (b - 1.0) + 1.0) / log(b);',
+    '    res = mix(res, lifted, mix(0.55, 1.0, mask));',
+    '  }',
+    // 紅潤：只作用在膚色
+    '  res.r += u_rosy * 0.07 * mask;',
+    '  res.g -= u_rosy * 0.012 * mask;',
+    '  res.b += u_rosy * 0.01 * mask;',
+    // 色溫
+    '  res.r += u_warm * 0.045;',
+    '  res.b -= u_warm * 0.055;',
+    // 對比
+    '  res = (res - 0.5) * (1.0 + u_contrast * 0.45) + 0.5;',
+    // 飽和度
+    '  float g = dot(res, LUM);',
+    '  res = mix(vec3(g), res, u_sat);',
+    '  gl_FragColor = vec4(clamp(res, 0.0, 1.0), 1.0);',
+    '}'
+  ].join('\n');
+
+  var gl = null, glProg = null, glTex = null, glU = {};
+  var ctx2d = null;
+  var engine = 'none';
+
+  function initWebGL() {
+    try {
+      gl = canvas.getContext('webgl', { preserveDrawingBuffer: true, antialias: false, alpha: false, premultipliedAlpha: false }) ||
+           canvas.getContext('experimental-webgl', { preserveDrawingBuffer: true });
+      if (!gl) return false;
+      function sh(type, src) {
+        var s = gl.createShader(type);
+        gl.shaderSource(s, src); gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+        return s;
+      }
+      glProg = gl.createProgram();
+      gl.attachShader(glProg, sh(gl.VERTEX_SHADER, VS));
+      gl.attachShader(glProg, sh(gl.FRAGMENT_SHADER, FS));
+      gl.linkProgram(glProg);
+      if (!gl.getProgramParameter(glProg, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(glProg));
+      gl.useProgram(glProg);
+
+      var buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+      var loc = gl.getAttribLocation(glProg, 'a_pos');
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+
+      glTex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, glTex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+
+      ['u_crop','u_mirror','u_texel','u_smooth','u_white','u_rosy','u_contrast','u_warm','u_sat','u_tex']
+        .forEach(function(n) { glU[n] = gl.getUniformLocation(glProg, n); });
+      gl.uniform1i(glU.u_tex, 0);
+      engine = 'webgl';
+      return true;
+    } catch (e) {
+      console.warn('WebGL 初始化失敗，改用 Canvas 2D：', e);
+      gl = null;
+      return false;
+    }
+  }
+
+  function initEngine() {
+    if (engine !== 'none') return;
+    if (!initWebGL()) {
+      ctx2d = canvas.getContext('2d');
+      engine = '2d';
+    }
+  }
+
+  // 依影片尺寸算出 3:4 置中裁切（和取景框一樣），輸出最大寬 1080
+  var crop = { sx: 0, sy: 0, sw: 0, sh: 0 };
+  function updateCrop() {
+    var vw = video.videoWidth, vh = video.videoHeight;
+    if (!vw || !vh) return false;
+    var target = 3 / 4;
+    if (vw / vh > target) { crop.sh = vh; crop.sw = Math.round(vh * target); crop.sx = Math.round((vw - crop.sw) / 2); crop.sy = 0; }
+    else { crop.sw = vw; crop.sh = Math.round(vw / target); crop.sx = 0; crop.sy = Math.round((vh - crop.sh) / 2); }
+    var outW = Math.min(crop.sw, 1080);
+    var outH = Math.round(outW / target);
+    if (canvas.width !== outW || canvas.height !== outH) { canvas.width = outW; canvas.height = outH; }
+    crop.vw = vw; crop.vh = vh;
+    return true;
+  }
+
+  function currentParams() {
+    var f = filters[state.activeFilter];
+    if (state.comparing) return { skin: 0, white: 0, rosy: 0, contrast: 0, warm: 0, sat: 1 };
+    return { skin: state.skin, white: state.white, rosy: state.rosy, contrast: state.contrast, warm: f.warm, sat: f.sat };
+  }
+
+  function renderWebGL(p, mirror) {
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.bindTexture(gl.TEXTURE_2D, glTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, video);
+    // FLIP_Y 後貼圖 y 由下往上，裁切的 y 也要翻
+    gl.uniform4f(glU.u_crop, crop.sx / crop.vw, 1 - (crop.sy + crop.sh) / crop.vh, crop.sw / crop.vw, crop.sh / crop.vh);
+    gl.uniform1f(glU.u_mirror, mirror ? 1 : 0);
+    gl.uniform2f(glU.u_texel, 1 / crop.vw, 1 / crop.vh);
+    gl.uniform1f(glU.u_smooth, p.skin / 100);
+    gl.uniform1f(glU.u_white, p.white / 100);
+    gl.uniform1f(glU.u_rosy, p.rosy / 100);
+    gl.uniform1f(glU.u_contrast, p.contrast / 100);
+    gl.uniform1f(glU.u_warm, p.warm);
+    gl.uniform1f(glU.u_sat, p.sat);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+
+  // 2D 後備方案（舊 iOS 不支援 ctx.filter 時，至少畫面正常）
+  var supports2dFilter = (function() {
+    try { var c = document.createElement('canvas').getContext('2d'); c.filter = 'blur(1px)'; return c.filter === 'blur(1px)'; } catch (e) { return false; }
+  })();
+  function filterStr(p, blurPx) {
+    var s = 'brightness(' + (1 + p.white * 0.005).toFixed(3) + ') contrast(' + (1 + p.contrast * 0.0045).toFixed(3) + ') saturate(' + p.sat.toFixed(2) + ')';
+    if (p.warm) s += ' sepia(' + Math.max(0, p.warm * 0.2).toFixed(2) + ')';
+    if (blurPx > 0) s += ' blur(' + blurPx.toFixed(1) + 'px)';
+    return s;
+  }
+  function render2D(p, mirror) {
+    var c = ctx2d, w = canvas.width, h = canvas.height;
+    c.save();
+    if (mirror) { c.translate(w, 0); c.scale(-1, 1); }
+    if (supports2dFilter && p.skin > 0) {
+      c.filter = filterStr(p, p.skin / 100 * 2.5);
+      c.globalAlpha = 1;
+      c.drawImage(video, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, w, h);
+      c.filter = filterStr(p, 0);
+      c.globalAlpha = 1 - p.skin / 200;
+      c.drawImage(video, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, w, h);
+    } else {
+      if (supports2dFilter) c.filter = filterStr(p, 0);
+      c.drawImage(video, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, w, h);
+    }
+    c.restore();
+    c.filter = 'none';
+    c.globalAlpha = 1;
+  }
+
+  function renderFrame() {
+    state.rafId = requestAnimationFrame(renderFrame);
+    if (video.readyState < 2 || !updateCrop()) return;
+    var p = currentParams();
+    var mirror = state.facingMode === 'user';
+    if (engine === 'webgl') renderWebGL(p, mirror);
+    else render2D(p, mirror);
+  }
+  function startRenderLoop() {
+    if (state.rafId) cancelAnimationFrame(state.rafId);
+    state.rafId = requestAnimationFrame(renderFrame);
+  }
+  function stopRenderLoop() {
+    if (state.rafId) cancelAnimationFrame(state.rafId);
+    state.rafId = null;
+  }
 
   // ── Camera ───────────────────────────────────────────────
+  function stopStream() {
+    if (state.stream) state.stream.getTracks().forEach(function(t) { t.stop(); });
+    state.stream = null;
+  }
+
   function startCamera(facingMode) {
-    if (state.stream) {
-      state.stream.getTracks().forEach(function(t) { t.stop(); });
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      return Promise.reject(new Error('此瀏覽器不支援相機（請用 Safari / Chrome 並透過 https 開啟）'));
     }
-    // iOS Safari 相容：用 ideal 容錯，避免 exact 造成 OverconstrainedError
-    // 720p (1280x720) 是 iOS 最穩定支援的解析度
+    stopStream();
     var constraints = {
       video: {
-        facingMode: { ideal: facingMode || 'user' },
+        facingMode: { ideal: facingMode },
         width:  { ideal: 1280, max: 1920 },
         height: { ideal: 720,  max: 1080 }
       },
       audio: false
     };
-    return navigator.mediaDevices.getUserMedia(constraints).then(function(stream) {
+    return navigator.mediaDevices.getUserMedia(constraints).catch(function(err) {
+      // 某些機型給條件就失敗，退回最寬鬆設定
+      if (err && (err.name === 'OverconstrainedError' || err.name === 'ConstraintNotSatisfiedError')) {
+        return navigator.mediaDevices.getUserMedia({ video: { facingMode: facingMode }, audio: false });
+      }
+      throw err;
+    }).then(function(stream) {
       state.stream = stream;
       video.srcObject = stream;
       return new Promise(function(res) {
-        video.onloadedmetadata = res;
-        // iOS WebView 有時不觸發 onloadedmetadata，加 timeout 保底
-        setTimeout(res, 2000);
+        var done = false;
+        function fin() { if (!done) { done = true; res(); } }
+        video.onloadedmetadata = fin;
+        setTimeout(fin, 2000); // iOS WebView 偶爾不觸發
       });
     }).then(function() {
-      return video.play();
+      return video.play().catch(function() {});
     }).then(function() {
-      canvas.width  = video.videoWidth  || 1280;
-      canvas.height = video.videoHeight || 720;
+      initEngine();
+      state.started = true;
       permScreen.classList.add('hidden');
       startRenderLoop();
     });
   }
 
+  function cameraErrorText(e) {
+    var n = e && e.name;
+    if (n === 'NotAllowedError' || n === 'SecurityError') return '相機權限被拒絕。請到「設定 → Safari（或此 App）→ 相機」改成允許，再回來點「啟動相機」。';
+    if (n === 'NotFoundError' || n === 'OverconstrainedError') return '找不到可用的相機。';
+    if (n === 'NotReadableError') return '相機正被其他 App 使用中，請先關閉後再試。';
+    return '無法開啟相機：' + (e && e.message ? e.message : e);
+  }
+
   startBtn.addEventListener('click', function() {
-    startCamera('user').catch(function(e) {
-      alert('無法存取相機：' + e.message);
-    });
+    permErr.style.display = 'none';
+    startBtn.disabled = true;
+    startCamera(state.facingMode).catch(function(e) {
+      permErr.textContent = cameraErrorText(e);
+      permErr.style.display = 'block';
+      startBtn.textContent = '再試一次';
+    }).then(function() { startBtn.disabled = false; });
   });
 
+  var flipping = false;
   flipBtn.addEventListener('click', function() {
-    state.facingMode = state.facingMode === 'user' ? 'environment' : 'user';
-    startCamera(state.facingMode).catch(function() {});
+    if (flipping || state.busy) return;
+    flipping = true;
+    flipBtn.classList.toggle('spin');
+    var prev = state.facingMode;
+    state.facingMode = prev === 'user' ? 'environment' : 'user';
+    startCamera(state.facingMode).catch(function() {
+      state.facingMode = prev; // 切換失敗就切回原鏡頭
+      toast('這台裝置無法切換鏡頭');
+      return startCamera(prev).catch(function() {});
+    }).then(function() { flipping = false; });
   });
 
-  // ── 組合 ctx.filter 字串（全走 GPU 硬體加速，不碰 getImageData）──────
-  // brightness(1.0) = 原始；> 1 = 提亮
-  // contrast(1.0)   = 原始；> 1 = 增加對比
-  // saturate(1.0)   = 原始
-  // blur(Npx)       = 模糊（磨皮用）
-  // hue-rotate(Ndeg)= 色相偏移
-  function buildFilterStr(skinAmt, brightAmt, contrastAmt, sat, hue) {
-    var brightFactor   = 1 + brightAmt   * 0.006;   // 0~100 → 1.0~1.6
-    var contrastFactor = 1 + contrastAmt * 0.008;   // 0~100 → 1.0~1.8
-    var blurPx         = (skinAmt / 100 * 2.5).toFixed(1); // 0~100 → 0~2.5px
-    return [
-      'brightness(' + brightFactor.toFixed(3) + ')',
-      'contrast('   + contrastFactor.toFixed(3) + ')',
-      'saturate('   + (sat || 1).toFixed(2) + ')',
-      'hue-rotate(' + (hue || 0) + 'deg)',
-      blurPx > 0 ? 'blur(' + blurPx + 'px)' : ''
-    ].filter(Boolean).join(' ');
-  }
-
-  function renderFrame() {
-    if (!video.videoWidth) { state.rafId = requestAnimationFrame(renderFrame); return; }
-    if (canvas.width !== video.videoWidth) {
-      canvas.width  = video.videoWidth;
-      canvas.height = video.videoHeight;
-    }
-
-    var f = filters[state.activeFilter];
-
-    if (state.skin === 0 && state.bright === 0 && state.contrast === 0 && f.hue === 0 && f.sat === 1) {
-      // 原圖，完全不加濾鏡
-      ctx.filter = 'none';
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    } else if (state.skin > 0) {
-      // 磨皮：blur 層 + 清晰層 疊加，模擬 Soft-Glow 磨皮
-      // 步驟1：模糊層（模擬磨皮底）
-      ctx.filter = buildFilterStr(state.skin, state.bright, state.contrast, f.sat, f.hue);
-      ctx.globalAlpha = 1;
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      // 步驟2：疊回清晰細節層，globalAlpha 控制透明度（磨皮越強，清晰層越透明）
-      ctx.filter = buildFilterStr(0, state.bright, state.contrast, f.sat, f.hue);
-      ctx.globalAlpha = 1 - state.skin / 200; // 0.5~1.0
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      ctx.filter = 'none';
-      ctx.globalAlpha = 1;
+  // iOS 切到背景會停掉相機，回來時自動重開
+  document.addEventListener('visibilitychange', function() {
+    if (!state.started) return;
+    if (document.hidden) {
+      stopRenderLoop();
+      stopStream();
     } else {
-      // 無磨皮，單純亮度/對比/色調（全 GPU）
-      ctx.filter = buildFilterStr(0, state.bright, state.contrast, f.sat, f.hue);
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      ctx.filter = 'none';
+      startCamera(state.facingMode).catch(function(e) {
+        permScreen.classList.remove('hidden');
+        permErr.textContent = cameraErrorText(e);
+        permErr.style.display = 'block';
+      });
     }
+  });
 
-    state.rafId = requestAnimationFrame(renderFrame);
+  // ── 拍照流程：倒數 → 補光 → 擷取 ─────────────────────
+  function sleep(ms) { return new Promise(function(r) { setTimeout(r, ms); }); }
+  function nextFrame() { return new Promise(function(r) { requestAnimationFrame(function() { requestAnimationFrame(r); }); }); }
+
+  function runCountdown(sec) {
+    var p = Promise.resolve();
+    for (var i = sec; i >= 1; i--) {
+      (function(n) {
+        p = p.then(function() {
+          countdownEl.innerHTML = '<span>' + n + '</span>';
+          if (navigator.vibrate) navigator.vibrate(30);
+          return sleep(1000);
+        });
+      })(i);
+    }
+    return p.then(function() { countdownEl.innerHTML = ''; });
   }
 
-  function startRenderLoop() {
-    if (state.rafId) cancelAnimationFrame(state.rafId);
-    renderFrame();
+  function setTorch(on) {
+    var track = state.stream && state.stream.getVideoTracks()[0];
+    if (!track || !track.getCapabilities) return false;
+    try {
+      var caps = track.getCapabilities();
+      if (!caps.torch) return false;
+      track.applyConstraints({ advanced: [{ torch: on }] }).catch(function() {});
+      return true;
+    } catch (e) { return false; }
   }
 
-  // ── Capture（同步快照）──────────────────────────────────
-  // 用 requestAnimationFrame 確保拍照前已完整渲染當前幀，
-  // 避免快門瞬間畫面與 canvas 內容不同步
-  shutterBtn.addEventListener('click', function() {
-    // 立即閃光回饋
-    flashEl.classList.add('flash-active');
-    setTimeout(function() { flashEl.classList.remove('flash-active'); }, 150);
-
-    // 下一幀渲染完再擷取，保證預覽與拍照一致
-    requestAnimationFrame(function() {
-      var dataUrl = canvas.toDataURL('image/jpeg', 0.92);
-      state.lastCapture = dataUrl;
-
-      // Thumbnail
-      thumbEl.innerHTML = '';
-      var img = document.createElement('img');
-      img.src = dataUrl;
-      thumbEl.appendChild(img);
-
-      // Show modal
-      capturedImg.src = dataUrl;
-      modal.classList.add('visible');
+  function canvasToBlob() {
+    return new Promise(function(resolve) {
+      if (canvas.toBlob) canvas.toBlob(function(b) { resolve(b); }, 'image/jpeg', 0.92);
+      else resolve(null);
+    }).then(function(blob) {
+      if (blob) return blob;
+      // 後備：dataURL 轉 blob
+      var d = canvas.toDataURL('image/jpeg', 0.92).split(',');
+      var bin = atob(d[1]), arr = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      return new Blob([arr], { type: 'image/jpeg' });
     });
-  });
+  }
 
-  thumbEl.addEventListener('click', function() {
-    if (state.lastCapture) {
-      capturedImg.src = state.lastCapture;
-      modal.classList.add('visible');
+  function takePhoto() {
+    if (!state.started || state.busy) return;
+    state.busy = true;
+    shutterBtn.classList.add('busy');
+    var usedTorch = false, usedScreen = false;
+
+    (state.timer ? runCountdown(state.timer) : Promise.resolve()).then(function() {
+      if (!state.light) return;
+      if (state.facingMode === 'environment') usedTorch = setTorch(true);
+      if (!usedTorch) { usedScreen = true; fillLight.classList.add('on'); }
+      return sleep(usedTorch ? 450 : 350); // 讓自動曝光跟上補光
+    }).then(nextFrame).then(function() {
+      // 用目前已渲染完成的畫面
+      return canvasToBlob();
+    }).then(function(blob) {
+      if (usedScreen) fillLight.classList.remove('on');
+      if (usedTorch) setTorch(false);
+      flashEl.classList.add('flash-active');
+      setTimeout(function() { flashEl.classList.remove('flash-active'); }, 140);
+      addPhoto(blob);
+    }).catch(function(e) {
+      console.error(e);
+      toast('拍照失敗，請再試一次');
+    }).then(function() {
+      fillLight.classList.remove('on');
+      countdownEl.innerHTML = '';
+      state.busy = false;
+      shutterBtn.classList.remove('busy');
+    });
+  }
+  shutterBtn.addEventListener('click', takePhoto);
+  // 實體音量鍵無法監聽；提供空白鍵/Enter 拍照（桌機或藍牙自拍棒）
+  document.addEventListener('keydown', function(e) {
+    if ((e.code === 'Space' || e.code === 'Enter' || e.code === 'AudioVolumeUp') && !modal.classList.contains('visible')) {
+      e.preventDefault(); takePhoto();
     }
   });
 
-  closeModal.addEventListener('click', function() {
-    modal.classList.remove('visible');
+  // ── 本次相簿 ───────────────────────────────────────────
+  var MAX_PHOTOS = 30;
+  function addPhoto(blob) {
+    var url = URL.createObjectURL(blob);
+    state.photos.push({ blob: blob, url: url, time: new Date() });
+    while (state.photos.length > MAX_PHOTOS) URL.revokeObjectURL(state.photos.shift().url);
+    renderThumb();
+    openViewer(state.photos.length - 1);
+  }
+  function renderThumb() {
+    var n = state.photos.length;
+    if (!n) { thumbEl.innerHTML = '🖼'; return; }
+    thumbEl.innerHTML = '<img src="' + state.photos[n - 1].url + '" alt="">' + (n > 1 ? '<span class="count">' + n + '</span>' : '');
+  }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function fileName(p) {
+    var t = p.time;
+    return 'beauty_' + t.getFullYear() + pad(t.getMonth() + 1) + pad(t.getDate()) + '_' + pad(t.getHours()) + pad(t.getMinutes()) + pad(t.getSeconds()) + '.jpg';
+  }
+  function openViewer(idx) {
+    if (idx < 0 || idx >= state.photos.length) return;
+    state.viewIdx = idx;
+    var p = state.photos[idx];
+    capturedImg.src = p.url;
+    prevBtn.disabled = idx === 0;
+    nextBtn.disabled = idx === state.photos.length - 1;
+    prevBtn.style.visibility = nextBtn.style.visibility = state.photos.length > 1 ? 'visible' : 'hidden';
+    modalInfo.innerHTML = (idx + 1) + ' / ' + state.photos.length + '　·　也可以長按照片直接儲存<br><span style="opacity:.7">相簿只保留在這次開啟期間，記得儲存喜歡的照片</span>';
+    modal.classList.add('visible');
+  }
+  function closeViewer() { modal.classList.remove('visible'); }
+
+  thumbEl.addEventListener('click', function() { if (state.photos.length) openViewer(state.photos.length - 1); });
+  prevBtn.addEventListener('click', function() { openViewer(state.viewIdx - 1); });
+  nextBtn.addEventListener('click', function() { openViewer(state.viewIdx + 1); });
+  $('closeModalBtn').addEventListener('click', closeViewer);
+  modal.addEventListener('click', function(e) { if (e.target === modal) closeViewer(); });
+
+  // 左右滑動切換照片
+  var swipeX = null;
+  capturedImg.addEventListener('touchstart', function(e) { swipeX = e.touches[0].clientX; }, { passive: true });
+  capturedImg.addEventListener('touchend', function(e) {
+    if (swipeX === null) return;
+    var dx = e.changedTouches[0].clientX - swipeX;
+    if (Math.abs(dx) > 50) openViewer(state.viewIdx + (dx < 0 ? 1 : -1));
+    swipeX = null;
   });
 
-  saveBtn.addEventListener('click', function() {
-    if (!state.lastCapture) return;
+  $('deleteBtn').addEventListener('click', function() {
+    var i = state.viewIdx;
+    if (i < 0) return;
+    URL.revokeObjectURL(state.photos[i].url);
+    state.photos.splice(i, 1);
+    renderThumb();
+    if (!state.photos.length) { closeViewer(); toast('已刪除'); return; }
+    openViewer(Math.min(i, state.photos.length - 1));
+  });
+
+  // 儲存：iOS 用分享選單（可「儲存影像」到照片），其他用下載
+  $('saveBtn').addEventListener('click', function() {
+    var p = state.photos[state.viewIdx];
+    if (!p) return;
+    var name = fileName(p);
+    var file = null;
+    try { file = new File([p.blob], name, { type: 'image/jpeg' }); } catch (e) {}
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file], title: '美顏相機' }).catch(function(err) {
+        if (err && err.name !== 'AbortError') downloadPhoto(p, name);
+      });
+      return;
+    }
+    downloadPhoto(p, name);
+  });
+  function downloadPhoto(p, name) {
     var a = document.createElement('a');
-    a.href = state.lastCapture;
-    a.download = 'beauty_' + Date.now() + '.jpg';
+    a.href = p.url;
+    a.download = name;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-    modal.classList.remove('visible');
-  });
+    toast('已下載，若沒反應請長按照片儲存');
+  }
 
-  // ── Beauty toggle (badge) ────────────────────────────────
-  beautyBadge.addEventListener('click', function() {
-    state.beautyOn = !state.beautyOn;
-    if (!state.beautyOn) {
-      applyFilterPreset(5); // 原圖
-      beautyBadge.textContent = '美顏 OFF';
-      beautyBadge.style.opacity = '0.5';
-    } else {
-      applyFilterPreset(0);
-      beautyBadge.textContent = '✨ 美顏 ON';
-      beautyBadge.style.opacity = '1';
-    }
-  });
+  // ── 初始化 ─────────────────────────────────────────────
+  loadPrefs();
+  syncSliders();
+  markChip(state.activeFilter);
+  renderToolbar();
 
+  // 已授權過的話直接開相機，省一次點擊
+  if (navigator.permissions && navigator.permissions.query) {
+    navigator.permissions.query({ name: 'camera' }).then(function(r) {
+      if (r.state === 'granted') startBtn.click();
+    }).catch(function() {});
+  }
 })();
 </script>
 </body>
