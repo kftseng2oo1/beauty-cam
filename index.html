@@ -120,6 +120,22 @@
   }
   .grid.show { display: block; }
 
+  .viewfinder { touch-action: none; }
+  .zoom-bar {
+    position: absolute; bottom: 12px; left: 12px;
+    display: flex; gap: 4px; padding: 3px;
+    background: rgba(0,0,0,0.32);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    border-radius: 20px;
+  }
+  .zoom-btn {
+    min-width: 34px; height: 30px; padding: 0 6px;
+    border-radius: 15px; border: none;
+    background: transparent; color: #fff;
+    font-size: 12px; font-weight: 500; cursor: pointer;
+  }
+  .zoom-btn.active { background: rgba(255,255,255,0.92); color: var(--rose-dark); }
   .compare-btn {
     position: absolute; bottom: 12px; right: 12px;
     background: rgba(0,0,0,0.32);
@@ -394,6 +410,11 @@
     <div class="grid" id="grid"></div>
     <div class="status-tag" id="statusTag"></div>
     <div class="countdown" id="countdown"></div>
+    <div class="zoom-bar" id="zoomBar">
+      <button class="zoom-btn active" data-z="1">1×</button>
+      <button class="zoom-btn" data-z="2">2×</button>
+      <button class="zoom-btn" data-z="3">3×</button>
+    </div>
     <button class="compare-btn" id="compareBtn">按住看原圖</button>
     <div class="flash-overlay" id="flashOverlay"></div>
   </div>
@@ -469,7 +490,8 @@
     light: false,      // 補光
     busy: false,       // 倒數或拍照中
     photos: [],        // { blob, url, time }
-    viewIdx: -1
+    viewIdx: -1,
+    zoom: 1            // 數位變焦 1~5 倍
   };
 
   // warm：正 = 暖、負 = 冷；sat：飽和度
@@ -587,6 +609,56 @@
   compareBtn.addEventListener('pointercancel', compareOff);
   compareBtn.addEventListener('pointerleave', compareOff);
   compareBtn.addEventListener('contextmenu', function(e) { e.preventDefault(); });
+
+  // ── 變焦：雙指縮放、1×/2×/3× 按鈕、點兩下切換 ────────
+  var MAX_ZOOM = 5;
+  var zoomBtns = document.querySelectorAll('.zoom-btn');
+  function setZoom(z, silent) {
+    z = Math.max(1, Math.min(MAX_ZOOM, z));
+    state.zoom = z;
+    for (var i = 0; i < zoomBtns.length; i++) {
+      var bz = parseFloat(zoomBtns[i].getAttribute('data-z'));
+      zoomBtns[i].classList.toggle('active', Math.abs(bz - z) < 0.05);
+    }
+    if (!silent) showTag(z.toFixed(1).replace(/\.0$/, '') + '×');
+  }
+  for (var zi = 0; zi < zoomBtns.length; zi++) {
+    zoomBtns[zi].addEventListener('click', function(e) {
+      e.stopPropagation();
+      setZoom(parseFloat(this.getAttribute('data-z')));
+    });
+  }
+
+  var viewfinderEl = $('viewfinder');
+  var pinch = null, lastTap = 0;
+  function touchDist(t) { var dx = t[0].clientX - t[1].clientX, dy = t[0].clientY - t[1].clientY; return Math.sqrt(dx * dx + dy * dy); }
+  viewfinderEl.addEventListener('touchstart', function(e) {
+    if (e.touches.length === 2) {
+      pinch = { d: touchDist(e.touches), z: state.zoom };
+      e.preventDefault();
+    } else if (e.touches.length === 1 && e.target === canvas) {
+      var now = Date.now();
+      if (now - lastTap < 300) { setZoom(state.zoom > 1 ? 1 : 2); lastTap = 0; e.preventDefault(); }
+      else lastTap = now;
+    }
+  }, { passive: false });
+  viewfinderEl.addEventListener('touchmove', function(e) {
+    if (pinch && e.touches.length === 2) {
+      e.preventDefault();
+      setZoom(pinch.z * touchDist(e.touches) / pinch.d);
+    }
+  }, { passive: false });
+  viewfinderEl.addEventListener('touchend', function(e) { if (e.touches.length < 2) pinch = null; });
+  viewfinderEl.addEventListener('touchcancel', function() { pinch = null; });
+  // iOS Safari：擋掉整頁縮放手勢，讓雙指只控制相機
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(function(n) {
+    document.addEventListener(n, function(e) { e.preventDefault(); }, { passive: false });
+  });
+  // 桌機：觸控板捏合 / Ctrl+滾輪
+  viewfinderEl.addEventListener('wheel', function(e) {
+    e.preventDefault();
+    setZoom(state.zoom * Math.exp(-e.deltaY * 0.01));
+  }, { passive: false });
 
   // ── 工具列：補光 / 格線 / 倒數 ─────────────────────────
   function renderToolbar() {
@@ -766,6 +838,13 @@
     var outW = Math.min(crop.sw, 1080);
     var outH = Math.round(outW / target);
     if (canvas.width !== outW || canvas.height !== outH) { canvas.width = outW; canvas.height = outH; }
+    // 數位變焦：以中心為準縮小裁切範圍（輸出尺寸不變）
+    var z = state.zoom || 1;
+    if (z > 1) {
+      var zw = crop.sw / z, zh = crop.sh / z;
+      crop.sx += (crop.sw - zw) / 2; crop.sy += (crop.sh - zh) / 2;
+      crop.sw = zw; crop.sh = zh;
+    }
     crop.vw = vw; crop.vh = vh;
     return true;
   }
@@ -854,8 +933,9 @@
     var constraints = {
       video: {
         facingMode: { ideal: facingMode },
-        width:  { ideal: 1280, max: 1920 },
-        height: { ideal: 720,  max: 1080 }
+        // 1080p 讓數位變焦放大後仍清楚
+        width:  { ideal: 1920, max: 1920 },
+        height: { ideal: 1080, max: 1080 }
       },
       audio: false
     };
@@ -907,6 +987,7 @@
     if (flipping || state.busy) return;
     flipping = true;
     flipBtn.classList.toggle('spin');
+    setZoom(1, true);
     var prev = state.facingMode;
     state.facingMode = prev === 'user' ? 'environment' : 'user';
     startCamera(state.facingMode).catch(function() {
