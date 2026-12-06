@@ -329,20 +329,38 @@
   }
   .capture-modal.visible { opacity: 1; pointer-events: auto; }
   .modal-photo { position: relative; display: flex; align-items: center; }
-  .capture-modal img#capturedImg {
-    max-width: min(86vw, 400px);
-    max-height: 62vh;
+  .photo-frame {
+    position: relative;
+    overflow: hidden;
     border-radius: 18px;
     box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    touch-action: none;
+    line-height: 0;
+  }
+  .capture-modal img#capturedImg {
+    max-width: min(92vw, 460px);
+    max-height: 68vh;
+    display: block;
+    transform-origin: center center;
+    will-change: transform;
     -webkit-touch-callout: default; /* iOS 長按可存圖 */
     -webkit-user-select: auto;
+    -webkit-user-drag: none;
   }
+  .view-zoom-tag {
+    position: absolute; top: 10px; right: 10px;
+    background: rgba(0,0,0,0.45); color: #fff;
+    font-size: 12px; line-height: 1; padding: 6px 10px; border-radius: 14px;
+    opacity: 0; transition: opacity 0.2s; cursor: pointer;
+  }
+  .view-zoom-tag.show { opacity: 1; }
   .nav-btn {
     position: absolute; top: 50%; transform: translateY(-50%);
     width: 38px; height: 38px; border-radius: 50%;
     background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.35);
     color: #fff; font-size: 20px; cursor: pointer;
   }
+  .nav-btn { z-index: 2; }
   .nav-btn.prev { left: -12px; }
   .nav-btn.next { right: -12px; }
   .nav-btn[disabled] { opacity: 0.2; }
@@ -460,7 +478,10 @@
 <div class="capture-modal" id="captureModal">
   <div class="modal-photo">
     <button class="nav-btn prev" id="prevBtn">‹</button>
-    <img id="capturedImg" src="" alt="拍攝照片">
+    <div class="photo-frame" id="photoFrame">
+      <img id="capturedImg" src="" alt="拍攝照片">
+      <div class="view-zoom-tag" id="viewZoomTag">1×</div>
+    </div>
     <button class="nav-btn next" id="nextBtn">›</button>
   </div>
   <div class="modal-info" id="modalInfo"></div>
@@ -1117,10 +1138,11 @@
     state.viewIdx = idx;
     var p = state.photos[idx];
     capturedImg.src = p.url;
+    resetVz(false);
     prevBtn.disabled = idx === 0;
     nextBtn.disabled = idx === state.photos.length - 1;
     prevBtn.style.visibility = nextBtn.style.visibility = state.photos.length > 1 ? 'visible' : 'hidden';
-    modalInfo.innerHTML = (idx + 1) + ' / ' + state.photos.length + '　·　也可以長按照片直接儲存<br><span style="opacity:.7">相簿只保留在這次開啟期間，記得儲存喜歡的照片</span>';
+    modalInfo.innerHTML = (idx + 1) + ' / ' + state.photos.length + '　·　雙指或點兩下可放大檢查細節<br><span style="opacity:.7">相簿只保留在這次開啟期間，記得儲存喜歡的照片</span>';
     modal.classList.add('visible');
   }
   function closeViewer() { modal.classList.remove('visible'); }
@@ -1131,15 +1153,113 @@
   $('closeModalBtn').addEventListener('click', closeViewer);
   modal.addEventListener('click', function(e) { if (e.target === modal) closeViewer(); });
 
-  // 左右滑動切換照片
-  var swipeX = null;
-  capturedImg.addEventListener('touchstart', function(e) { swipeX = e.touches[0].clientX; }, { passive: true });
-  capturedImg.addEventListener('touchend', function(e) {
-    if (swipeX === null) return;
-    var dx = e.changedTouches[0].clientX - swipeX;
-    if (Math.abs(dx) > 50) openViewer(state.viewIdx + (dx < 0 ? 1 : -1));
-    swipeX = null;
+  // ── 照片檢視：雙指放大、拖曳、點兩下放大、未放大時左右滑換張 ──
+  var photoFrame = $('photoFrame'), viewZoomTag = $('viewZoomTag');
+  var VMAX = 6;
+  var vz = { s: 1, x: 0, y: 0 }, g = null, lastTapV = 0;
+  function clampN(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function clampPan() {
+    var mx = photoFrame.clientWidth * (vz.s - 1) / 2, my = photoFrame.clientHeight * (vz.s - 1) / 2;
+    vz.x = clampN(vz.x, -mx, mx); vz.y = clampN(vz.y, -my, my);
+  }
+  function applyVz(anim) {
+    capturedImg.style.transition = anim ? 'transform 0.22s ease-out' : 'none';
+    capturedImg.style.transform = 'translate3d(' + vz.x + 'px,' + vz.y + 'px,0) scale(' + vz.s + ')';
+    viewZoomTag.textContent = vz.s.toFixed(1).replace(/\.0$/, '') + '×　點此還原';
+    viewZoomTag.classList.toggle('show', vz.s > 1.01);
+  }
+  function resetVz(anim) { vz.s = 1; vz.x = 0; vz.y = 0; applyVz(anim); }
+  // 以畫面上某一點（相對框中心）為中心縮放到 ns
+  function zoomAt(px, py, ns, anim) {
+    ns = clampN(ns, 1, VMAX);
+    var ix = (px - vz.x) / vz.s, iy = (py - vz.y) / vz.s;
+    vz.x = px - ix * ns; vz.y = py - iy * ns; vz.s = ns;
+    clampPan(); applyVz(anim);
+  }
+  function relPoint(cx, cy) {
+    var r = photoFrame.getBoundingClientRect();
+    return { x: cx - (r.left + r.width / 2), y: cy - (r.top + r.height / 2) };
+  }
+  function midOf(t) { return relPoint((t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2); }
+
+  photoFrame.addEventListener('touchstart', function(e) {
+    var t = e.touches;
+    if (t.length === 2) {
+      e.preventDefault();
+      var m = midOf(t);
+      g = { type: 'pinch', d: touchDist(t), s: vz.s, ix: (m.x - vz.x) / vz.s, iy: (m.y - vz.y) / vz.s };
+    } else if (t.length === 1) {
+      var now = Date.now();
+      if (now - lastTapV < 300) { // 點兩下
+        e.preventDefault();
+        lastTapV = 0; g = null;
+        if (vz.s > 1.01) resetVz(true);
+        else { var p = relPoint(t[0].clientX, t[0].clientY); zoomAt(p.x, p.y, 2.5, true); }
+        return;
+      }
+      lastTapV = now;
+      g = { type: 'pan', sx: t[0].clientX, sy: t[0].clientY, x: vz.x, y: vz.y, t: now };
+    }
+  }, { passive: false });
+
+  photoFrame.addEventListener('touchmove', function(e) {
+    if (!g) return;
+    var t = e.touches;
+    if (g.type === 'pinch' && t.length === 2) {
+      e.preventDefault();
+      var m = midOf(t);
+      var ns = clampN(g.s * touchDist(t) / g.d, 1, VMAX);
+      vz.s = ns; vz.x = m.x - g.ix * ns; vz.y = m.y - g.iy * ns;
+      clampPan(); applyVz(false);
+    } else if (g.type === 'pan' && t.length === 1 && vz.s > 1.01) {
+      e.preventDefault();
+      vz.x = g.x + (t[0].clientX - g.sx); vz.y = g.y + (t[0].clientY - g.sy);
+      clampPan(); applyVz(false);
+    }
+  }, { passive: false });
+
+  photoFrame.addEventListener('touchend', function(e) {
+    if (!g) return;
+    if (g.type === 'pinch') {
+      if (vz.s < 1.05) resetVz(true);
+      // 放開一指後，剩下那指可以繼續拖曳
+      if (e.touches.length === 1) {
+        var r = e.touches[0];
+        g = { type: 'pan', sx: r.clientX, sy: r.clientY, x: vz.x, y: vz.y, t: 0 };
+      } else g = null;
+      lastTapV = 0;
+      return;
+    }
+    if (g.type === 'pan' && vz.s <= 1.01 && e.touches.length === 0) {
+      var c = e.changedTouches[0];
+      var dx = c.clientX - g.sx, dy = c.clientY - g.sy;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) { lastTapV = 0; openViewer(state.viewIdx + (dx < 0 ? 1 : -1)); }
+    }
+    if (Math.abs(e.changedTouches[0].clientX - g.sx) > 10) lastTapV = 0; // 拖動過就不算點擊
+    g = null;
   });
+  photoFrame.addEventListener('touchcancel', function() { g = null; });
+
+  // 桌機：滾輪縮放、雙擊、拖曳
+  photoFrame.addEventListener('wheel', function(e) {
+    e.preventDefault();
+    var p = relPoint(e.clientX, e.clientY);
+    zoomAt(p.x, p.y, vz.s * Math.exp(-e.deltaY * 0.01), false);
+  }, { passive: false });
+  photoFrame.addEventListener('dblclick', function(e) {
+    if (vz.s > 1.01) resetVz(true);
+    else { var p = relPoint(e.clientX, e.clientY); zoomAt(p.x, p.y, 2.5, true); }
+  });
+  var mdrag = null;
+  photoFrame.addEventListener('mousedown', function(e) { if (vz.s > 1.01) { e.preventDefault(); mdrag = { sx: e.clientX, sy: e.clientY, x: vz.x, y: vz.y }; } });
+  window.addEventListener('mousemove', function(e) {
+    if (!mdrag) return;
+    vz.x = mdrag.x + e.clientX - mdrag.sx; vz.y = mdrag.y + e.clientY - mdrag.sy;
+    clampPan(); applyVz(false);
+  });
+  window.addEventListener('mouseup', function() { mdrag = null; });
+  viewZoomTag.addEventListener('click', function(e) { e.stopPropagation(); resetVz(true); });
+  viewZoomTag.addEventListener('touchstart', function(e) { e.stopPropagation(); e.preventDefault(); resetVz(true); }, { passive: false });
 
   $('deleteBtn').addEventListener('click', function() {
     var i = state.viewIdx;
